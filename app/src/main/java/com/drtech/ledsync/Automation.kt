@@ -32,6 +32,8 @@ data class Preset(
     val modeCode: Int?,
     /** Only meaningful when [modeCode] is the Color scene. */
     val color: CustomColor,
+    /** Null in presets saved before calibration was included: recalling those leaves it alone. */
+    val calibration: ColorCalibration? = null,
 ) {
     val modeLabel: String?
         get() = SceneMode.entries.firstOrNull { it.code == modeCode }?.label
@@ -40,7 +42,7 @@ data class Preset(
     fun encode(): String = listOf(
         brightness, diffusion, if (tvSync) 1 else 0, if (hdrAuto) 1 else 0, colorEnhance,
         modeCode ?: -1, color.hue, color.saturation, color.value,
-    ).joinToString(",")
+    ).plus(calibration?.let { listOf(it.r, it.g, it.b, it.w) }.orEmpty()).joinToString(",")
 
     companion object {
         fun capture(s: ControllerState) = Preset(
@@ -51,11 +53,12 @@ data class Preset(
             colorEnhance = s.colorEnhancePercent,
             modeCode = s.sceneMode?.code ?: s.soundMode?.code,
             color = s.customColor,
+            calibration = s.colorCalibration,
         )
 
         fun decode(raw: String?): Preset? {
             val fields = raw?.split(",") ?: return null
-            if (fields.size != 9) return null
+            if (fields.size != 9 && fields.size != 13) return null
             val p = fields.map { it.toIntOrNull() ?: return null }
             if (p[2] !in 0..1 || p[3] !in 0..1) return null
             if (p[5] != -1 && SceneMode.entries.none { it.code == p[5] } && SoundMode.entries.none { it.code == p[5] }) return null
@@ -63,6 +66,9 @@ data class Preset(
                 brightness = p[0].coerceIn(1, 100), diffusion = p[1].coerceIn(0, 100),
                 tvSync = p[2] == 1, hdrAuto = p[3] == 1, colorEnhance = p[4].coerceIn(0, 100),
                 modeCode = p[5].takeIf { it >= 0 }, color = CustomColor(p[6].coerceIn(0, 360), p[7].coerceIn(0, 100), p[8].coerceIn(0, 100)),
+                calibration = if (p.size == 9) null else p.subList(9, 13)
+                    .map { it.coerceIn(ColorCalibration.MIN, ColorCalibration.MAX) }
+                    .let { (r, g, b, w) -> ColorCalibration(r, g, b, w) },
             )
         }
     }
@@ -74,6 +80,7 @@ internal suspend fun applyLook(provider: SyncBoxProvider, p: Preset): Boolean {
         { provider.setPower(true) }, { provider.setBrightness(p.brightness) },
         { provider.setDiffusionDegree(p.diffusion) }, { provider.setTvSync(p.tvSync) },
         { provider.setHdrAuto(p.hdrAuto) }, { provider.setColorEnhance(p.colorEnhance) },
+        { p.calibration?.let { provider.setColorCalibration(it) } },
         {
             val scene = SceneMode.entries.firstOrNull { it.code == p.modeCode }
             val sound = SoundMode.entries.firstOrNull { it.code == p.modeCode }
@@ -297,12 +304,15 @@ class ScheduledPowerWorker(context: Context, params: WorkerParameters) : Corouti
                 check(client.setDps(mapOf("20" to (action == ScheduleManager.ACTION_ON))) == 0)
                 check(client.queryDps()["20"] == (action == ScheduleManager.ACTION_ON))
             }
+            AppLookStore(applicationContext).offByLook = false
             currentCoroutineContext().ensureActive()
             if (action == ScheduleManager.ACTION_SLEEP) ScheduleManager.completeSleep(applicationContext, at)
             ScheduleManager.rearm(applicationContext)
             Result.success()
         } catch (error: Exception) {
             if (error is CancellationException) throw error
+            // The box may have a new address; a retry then uses it.
+            runCatching { BoxLocator.relocate(config) }
             if (runAttemptCount < 2) Result.retry() else {
                 if (action == ScheduleManager.ACTION_SLEEP) ScheduleManager.completeSleep(applicationContext, at)
                 ScheduleManager.rearm(applicationContext)

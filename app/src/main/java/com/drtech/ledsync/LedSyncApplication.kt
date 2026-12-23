@@ -13,6 +13,10 @@ class LedSyncApplication : Application() {
         lateinit var instance: LedSyncApplication
             private set
 
+        /** The open app's connection, shared with background actions. Null when the app is closed. */
+        @Volatile
+        var activeProvider: SyncBoxProvider? = null
+
         fun configStore() = LocalDeviceConfigStore(instance)
 
         /**

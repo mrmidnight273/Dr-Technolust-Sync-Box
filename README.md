@@ -63,6 +63,23 @@ Not implemented: ambient-level encoding and the phone app's discrete diffusion/
 saturation-level buttons. Color-picker saturation is supported. Unreported
 calibration starts at a clearly labeled default, not a claimed device reading.
 
+## App looks, remote buttons and moved boxes
+
+- **Settings > App looks** picks a mode, a preset or lights off for each TV app. Turn on
+  "Dr.Technolust app looks" in Android's Accessibility settings once. The service sees which
+  app is open, not what is on screen. It never turns on lights you switched off yourself.
+- **Settings > Remote buttons** allows commands from Button Mapper, Tasker or adb (off by
+  default; any app on the TV can send them while allowed). HDMI switching is not available:
+
+  ```sh
+  adb shell am broadcast -n com.drtech.ledsync/.RemoteCommandReceiver \
+    -a com.drtech.ledsync.command.POWER_TOGGLE
+  ```
+- Presets now include color calibration. Presets saved by an older version leave calibration
+  as it is until you save them again.
+- If the router gives the box a new address, the app finds it by device ID and saves the
+  address only after the box there proves it has the same local key.
+
 ## Tested hardware
 
 | Device | Status |

@@ -104,10 +104,10 @@ private val InkGlass = Color(0xE6141528)
 private val InkSoft = Color(0xFF1A1B30)
 private val InkLift = Color(0xFF26284A)
 private val CopyMuted = Color(0xFFC9C5D4)
-private val Cyan = Color(0xFF5CE8FF)
+internal val Cyan = Color(0xFF5CE8FF)
 private val Magenta = Color(0xFFFF5DDE)
-private val Mint = Color(0xFF6AFFBE)
-private val Warm = Color(0xFFFFB96A)
+internal val Mint = Color(0xFF6AFFBE)
+internal val Warm = Color(0xFFFFB96A)
 private val Danger = Color(0xFFFF7A8A)
 
 private val SelectKeys = setOf(Key.Enter, Key.NumPadEnter, Key.DirectionCenter, Key.ButtonA)
@@ -728,11 +728,13 @@ private fun SettingsPanel(
             onCalibration = onCalibration,
             onBack = { page = SettingsPage.COLOR },
         )
+        SettingsPage.APPS -> AppLooksSettings(automation.presets, onBack = { page = SettingsPage.HOME })
+        SettingsPage.REMOTE -> RemoteCommandsSettings(onBack = { page = SettingsPage.HOME })
         SettingsPage.ABOUT -> AboutSettings(onBack = { page = SettingsPage.HOME })
     }
 }
 
-private enum class SettingsPage { HOME, INSTALLATION, AMBIENT, COLOR, CALIBRATION, PICKER, PRESETS, TIMERS, SCHEDULE, ABOUT }
+private enum class SettingsPage { HOME, INSTALLATION, AMBIENT, COLOR, CALIBRATION, PICKER, PRESETS, TIMERS, SCHEDULE, APPS, REMOTE, ABOUT }
 
 /** Presets, timers and schedules, with the callbacks that drive them. */
 private class AutomationUi(
@@ -791,6 +793,12 @@ private fun SettingsHome(onPage: (SettingsPage) -> Unit) {
             modifier = Modifier.fillMaxWidth().height(120.dp).focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            SettingsDestination("App looks", "Lights that change with the app you open", Cyan, Modifier.weight(1f).fillMaxHeight()) {
+                onPage(SettingsPage.APPS)
+            }
+            SettingsDestination("Remote buttons", "Button Mapper, Tasker and adb", Mint, Modifier.weight(1f).fillMaxHeight()) {
+                onPage(SettingsPage.REMOTE)
+            }
             SettingsDestination("About Dr.Technolust Sync Box", "Version ${BuildConfig.VERSION_NAME}  ·  Developed by Dr. Technolust", Magenta, Modifier.weight(1f).fillMaxHeight()) {
                 onPage(SettingsPage.ABOUT)
             }
@@ -841,7 +849,7 @@ private fun SettingsHeader(title: String, subtitle: String, onBack: () -> Unit, 
 
 /** A Settings sub-page: one header (back + title), then its controls. */
 @Composable
-private fun SettingsSubpage(title: String, subtitle: String, onBack: () -> Unit, headerAction: @Composable (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsSubpage(title: String, subtitle: String, onBack: () -> Unit, headerAction: @Composable (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 30.dp, vertical = 22.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -1100,7 +1108,7 @@ private fun PresetsSettings(state: ControllerState, automation: AutomationUi, on
         }
         InfoCard(
             "What a preset stores",
-            "Brightness, diffusion, Scene Mode CEC, HDR auto, color enhancement and the active scene, sound mode or custom color. It never changes the HDMI input.",
+            "Brightness, diffusion, Scene Mode CEC, HDR auto, color enhancement, calibration and the active scene, sound mode or custom color. It never changes the HDMI input.",
         )
     }
 }
@@ -1273,7 +1281,7 @@ private fun ColorPickerSettings(state: ControllerState, onColor: (CustomColor) -
 }
 
 @Composable
-private fun InfoCard(title: String, body: String) {
+internal fun InfoCard(title: String, body: String) {
     Column(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(InkSoft)
             .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(18.dp)).padding(20.dp),
@@ -1320,12 +1328,12 @@ private fun PanelColumn(title: String, subtitle: String, content: @Composable Co
 }
 
 @Composable
-private fun GroupLabel(text: String) {
+internal fun GroupLabel(text: String) {
     Text(text, color = CopyMuted, fontSize = 12.sp, letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold)
 }
 
 @Composable
-private fun Notice(text: String) {
+internal fun Notice(text: String) {
     Row(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Warm.copy(alpha = 0.12f))
             .border(1.dp, Warm.copy(alpha = 0.35f), RoundedCornerShape(14.dp)).padding(horizontal = 18.dp, vertical = 12.dp),
@@ -1709,7 +1717,7 @@ private fun Tile(
 }
 
 @Composable
-private fun ChoiceTile(
+internal fun ChoiceTile(
     label: String,
     caption: String?,
     selected: Boolean,

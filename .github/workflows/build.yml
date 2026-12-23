@@ -1,7 +1,7 @@
 name: Build and test
 on:
   push:
-    branches: [main]
+    branches: [main, app-looks-remote-autofind]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -21,4 +21,10 @@ jobs:
         run: "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager 'platforms;android-36' 'build-tools;34.0.0'"
       - name: Test and build personal development APK
         run: bash gradlew :app:testDebugUnitTest :tuya-lan:test :app:assembleDebug --console=plain
+      - name: Save the APK for download
+        uses: actions/upload-artifact@v7
+        with:
+          name: sync-box-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
       # Public release signing stays offline; no publisher keystore in Actions.

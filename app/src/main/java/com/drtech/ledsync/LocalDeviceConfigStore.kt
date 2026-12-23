@@ -53,6 +53,12 @@ class LocalDeviceConfigStore(context: Context) {
         seal(JSONObject().put("host", host).put("deviceId", deviceId).put("localKey", localKey).toString())
     }
 
+    /** Records a new address for the same box; false if it was forgotten or replaced meanwhile. */
+    fun updateHost(deviceId: String, host: String): Boolean {
+        val current = load()?.takeIf { it.deviceId == deviceId } ?: return false
+        return runCatching { save(host, deviceId, String(current.localKey, Charsets.US_ASCII)) }.isSuccess
+    }
+
     /** Forgets the stored box (address, ID and key). */
     fun clear() {
         sealedFile.delete()

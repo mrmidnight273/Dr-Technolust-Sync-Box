@@ -77,6 +77,7 @@ class ControllerViewModel : ViewModel() {
     val sleepRemaining: StateFlow<Int?> = mutableSleep.asStateFlow()
 
     init {
+        LedSyncApplication.activeProvider = provider
         // "Turn on when the app opens": once, after the first successful connection.
         viewModelScope.launch {
             state.first { it.phase == ConnectionPhase.CONNECTED }
@@ -170,16 +171,21 @@ class ControllerViewModel : ViewModel() {
     private fun replaceProvider(next: SyncBoxProvider) {
         val old = providerFlow.value
         providerFlow.value = next
+        LedSyncApplication.activeProvider = next
         old.close()
     }
 
     override fun onCleared() {
+        if (LedSyncApplication.activeProvider === provider) LedSyncApplication.activeProvider = null
         provider.close()
     }
 
     fun refresh() = viewModelScope.launch { provider.refresh() }
 
-    fun setPower(enabled: Boolean) = viewModelScope.launch { provider.setPower(enabled) }
+    fun setPower(enabled: Boolean) = viewModelScope.launch {
+        AppLookStore(app).offByLook = false
+        provider.setPower(enabled)
+    }
 
     fun selectInput(input: HdmiInput) = viewModelScope.launch { provider.selectInput(input) }
 

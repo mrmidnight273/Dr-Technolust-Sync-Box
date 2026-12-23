@@ -38,8 +38,8 @@ class LocalSyncBoxProvider(
     config: LocalDeviceConfig,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
 ) : SyncBoxProvider {
-    private val host = config.host
-    private val client = TuyaLanClient(config.host, config.deviceId, config.localKey)
+    @Volatile private var config = config
+    @Volatile private var client = TuyaLanClient(config.host, config.deviceId, config.localKey)
     private val ioLock = Mutex()
     private val mutableState = MutableStateFlow(
         ControllerState(
@@ -62,6 +62,7 @@ class LocalSyncBoxProvider(
     }
 
     private suspend fun pollLoop() {
+        var failures = 0
         while (scope.isActive) {
             val ok = runCatching {
                 ioLock.withLock {
@@ -77,8 +78,30 @@ class LocalSyncBoxProvider(
                     message = friendlyError(it),
                 )
             }.isSuccess
-            delay(if (ok) POLL_MS else RETRY_MS)
+            if (ok) {
+                failures = 0
+                delay(POLL_MS)
+            } else {
+                // Look for a moved box straight away, then about once a minute while it stays away.
+                val moved = failures++ % RELOCATE_EVERY == 0 && followMovedBox()
+                if (!moved) delay(RETRY_MS)
+            }
         }
+    }
+
+    /** Switches to the box's new address if the router changed it. */
+    private suspend fun followMovedBox(): Boolean {
+        val found = runCatching { BoxLocator.relocate(config) }.onFailure {
+            if (it is CancellationException) throw it
+            Log.w(TAG, "relocate failed: ${it.javaClass.simpleName}")
+        }.getOrNull() ?: return false
+        ioLock.withLock {
+            client.close()
+            config = found
+            client = TuyaLanClient(found.host, found.deviceId, found.localKey)
+            mutableState.value = mutableState.value.let { it.copy(connection = it.connection?.copy(host = found.host)) }
+        }
+        return true
     }
 
     /** Plain-language failure text; never includes the key. */
@@ -86,7 +109,7 @@ class LocalSyncBoxProvider(
         error is TuyaProtocolException && error.message?.contains("key", ignoreCase = true) == true ->
             "The box rejected the local key. Check the 16 characters and try again."
         error is java.net.ConnectException || error is java.net.SocketTimeoutException ->
-            "Can't reach the box at ${host}. Check that it's powered on and on this network."
+            "Can't reach the box at ${config.host}. Check that it's powered on and on this network."
         else -> "Can't reach the Sync Box (${error.javaClass.simpleName}). Retrying…"
     }
 
@@ -267,6 +290,7 @@ class LocalSyncBoxProvider(
         const val TAG = "LedSyncLocal"
         const val POLL_MS = 5_000L
         const val RETRY_MS = 10_000L
+        const val RELOCATE_EVERY = 4
 
         /** Features whose DP and value encoding are confirmed by the product schema. */
         val SUPPORTED = setOf(
