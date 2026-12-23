@@ -1,6 +1,7 @@
 package com.drtech.ledsync
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -136,6 +137,7 @@ private fun LookPicker(app: AppEntry, current: AppLook?, presets: List<Preset?>,
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun <T> TileGrid(items: List<T>, tile: @Composable (T, Modifier) -> Unit) {
     items.chunked(COLUMNS).forEach { row ->
